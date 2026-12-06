@@ -1,4 +1,4 @@
-const CACHE = "v2a-flat-2";
+const CACHE = "v2a-flat-3";
 const CDN = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
   "jszip.min.js", "index.js", "classes.js", "const.js", "errors.js", "types.js", "utils.js", "worker.js",
