@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>محوّل الفيديو إلى صوت</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="محوّل الصوت">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0e7a55">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: هادئ وعملي، أداة تُستخدم يوميًا
+   IDEA: جهاز تسجيل صوتي، شريط موجي يتحول من صورة إلى صوت
+   PICTURE: منطقة الإسقاط نفسها مع موجة صوتية حية، ثم قائمة الملفات
+   COLOUR and TYPE: أبيض، حبر داكن، أخضر زمردي للإنجاز، برتقالي للإشارة؛ IBM Plex Sans Arabic
+   LAYOUT: عمود واحد حتى 760px، الإعدادات في صف، القائمة تحتها */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#121412);--card:light-dark(#ffffff,#1b1e1b);--ink:light-dark(#151815,#eef0ec);--mute:light-dark(#5d635c,#a3aaa1);--line:light-dark(#e3e2dc,#2c302c);--acc:light-dark(#0e7a55,#3fcf95);--acc-ink:light-dark(#ffffff,#08130e);--sig:light-dark(#e2551d,#ff8a5a);--soft:light-dark(#e6f3ed,#16271f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+button,select{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 22px;max-width:60ch}
+</style>
+<h1>محوّل الفيديو إلى صوت</h1>
+<p class="lead">ضع الفيديوهات هنا وتتحول على جهازك نفسه، فلا يُرفع أي ملف إلى أي مكان.</p>
+
+<style>
+.drop{position:relative;display:block;background:var(--card);border:2px dashed var(--line);border-radius:22px;padding:26px 20px 22px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.drop:hover,.drop.over{border-color:var(--acc);background:var(--soft)}
+.drop:focus-within{outline:3px solid var(--acc);outline-offset:3px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.wave{display:flex;gap:5px;align-items:center;justify-content:center;height:84px;margin-bottom:12px}
+.wave i{display:block;width:7px;border-radius:4px;background:var(--acc);opacity:.85}
+.drop.busy .wave i{animation:pulse 1.1s ease-in-out infinite alternate}
+@keyframes pulse{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+.drop b{display:block;font-size:20px;font-weight:700}
+.drop span{color:var(--mute);font-size:15px}
+</style>
+<label class="drop" id="drop">
+  <div class="wave" id="wave" aria-hidden="true"></div>
+  <b>اختر الفيديوهات أو اسحبها هنا</b>
+  <span>يمكنك اختيار عشرات الملفات دفعة واحدة · MP4 وMOV وMKV وغيرها</span>
+  <input type="file" id="pick" accept="video/*,audio/*,.mkv,.avi,.wmv,.flv,.3gp,.ts" multiple>
+</label>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:18px 0 10px}
+.field{display:flex;flex-direction:column;gap:4px;flex:1 1 180px}
+.field label{font-size:14px;color:var(--mute)}
+select{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}
+.btn{height:46px;padding:0 20px;border-radius:12px;border:0;background:var(--acc);color:var(--acc-ink);font-weight:700;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.status{min-height:26px;font-size:15px;color:var(--mute);margin:6px 0 4px}
+.status.err{color:var(--sig)}
+.meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:12px;display:none}
+.meter i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+</style>
+<div class="bar">
+  <div class="field">
+    <label for="fmt">الصيغة</label>
+    <select id="fmt">
+      <option value="mp3-192" selected>MP3 · جودة عالية (192kbps)</option>
+      <option value="mp3-320">MP3 · أعلى جودة (320kbps)</option>
+      <option value="mp3-128">MP3 · حجم أصغر (128kbps)</option>
+      <option value="mp3-64">MP3 · للمحاضرات والكلام (64kbps مونو)</option>
+      <option value="m4a">M4A · AAC (متوافق مع أجهزة Apple)</option>
+      <option value="webm">WebM · Opus (أصغر حجم بجودة جيدة)</option>
+    </select>
+  </div>
+  <button class="btn" id="go" disabled>تحويل الكل</button>
+  <button class="btn ghost" id="zip" disabled>حفظ الكل (ZIP)</button>
+  <button class="btn ghost" id="clear" disabled>مسح القائمة</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<div class="meter" id="meter"><i></i></div>
+
+<style>
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.item .name{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .info{grid-column:1;font-size:14px;color:var(--mute)}
+.item .info.done{color:var(--acc)}.item .info.err{color:var(--sig)}
+.item .acts{grid-row:1/span 2;grid-column:2;display:flex;gap:6px}
+.item .acts button{height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font-size:15px}
+.item .acts button.save{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:700}
+.item .p{grid-column:1/-1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.item .p i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.ext{display:inline-block;direction:ltr;font-size:12px;font-weight:500;line-height:1;padding:3px 6px;border-radius:6px;background:var(--soft);color:var(--acc);vertical-align:2px}
+.empty{color:var(--mute);text-align:center;padding:18px;font-size:15px}
+.note{margin-top:26px;font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+.note p{margin:4px 0}
+</style>
+<ul class="list" id="list"></ul>
+<p class="empty" id="empty">لم تُضف ملفات بعد.</p>
+<div class="note">
+  <p>في أول استخدام يُنزَّل محرك التحويل (حوالي 31 ميغابايت) مرة واحدة على الواي فاي، وبعدها يعمل التطبيق دون إنترنت.</p>
+  <p>أبقِ الصفحة مفتوحة في المقدمة أثناء التحويل. وإذا كانت الملفات كثيرة فاستخدم «حفظ الكل» لتنزيلها في ملف ZIP واحد.</p>
+</div>
+</div>
+
+<script src="jszip.min.js"></script>
+<script type="module">
+import { FFmpeg } from "./index.js";
+{
+const $ = id => document.getElementById(id);
+const wave = $("wave");
+wave.innerHTML = Array.from({length: 23}, (_, i) => {
+  const h = 18 + Math.round(66 * Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.31)));
+  return `<i style="height:${h}px;animation-delay:${(i % 7) * 0.12}s"></i>`;
+}).join("");
+
+const FMT = {
+  "mp3-320": {ext: "mp3", args: ["-c:a", "libmp3lame", "-b:a", "320k"]},
+  "mp3-192": {ext: "mp3", args: ["-c:a", "libmp3lame", "-b:a", "192k"]},
+  "mp3-128": {ext: "mp3", args: ["-c:a", "libmp3lame", "-b:a", "128k"]},
+  "mp3-64":  {ext: "mp3", args: ["-c:a", "libmp3lame", "-b:a", "64k", "-ac", "1"]},
+  "m4a":     {ext: "m4a", args: ["-c:a", "aac", "-b:a", "160k"]},
+  "webm":    {ext: "webm", args: ["-c:a", "libopus", "-b:a", "96k", "-f", "webm"]},
+};
+
+const items = [];
+let ff = null, loading = null, running = false, downloads = null, nextId = 1;
+downloads = { save: async ({filename, data}) => {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
+  const a = document.createElement("a"); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return {status: "saved"};
+}};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const mb = n => n < 1048576 ? (n / 1024).toFixed(0) + " ك.ب" : (n / 1048576).toFixed(1) + " م.ب";
+const base = n => n.replace(/\.[^.]+$/, "");
+
+function setStatus(t, err) { const s = $("status"); s.textContent = t; s.className = "status" + (err ? " err" : ""); }
+function meter(p) { const m = $("meter"); m.style.display = p == null ? "none" : "block"; m.firstElementChild.style.width = ((p || 0) * 100).toFixed(1) + "%"; }
+
+function render() {
+  $("list").innerHTML = items.map(it => `
+    <li class="item" data-id="${it.id}">
+      <div class="name" title="${esc(it.file.name)}">${fname(it.file.name)}</div>
+      <div class="info ${it.state === "done" ? "done" : it.state === "error" ? "err" : ""}">${infoHTML(it)}</div>
+      <div class="acts">
+        ${it.state === "done" && downloads ? `<button class="save" data-act="save">حفظ</button>` : ""}
+        ${it.state !== "working" ? `<button data-act="del" aria-label="حذف">✕</button>` : ""}
+      </div>
+      <div class="p"><i style="width:${(it.progress * 100).toFixed(1)}%"></i></div>
+    </li>`).join("");
+  $("empty").style.display = items.length ? "none" : "block";
+  refresh();
+}
+function fname(n) {
+  const m = n.match(/^(.*?)(?:\.([^.]+))?$/);
+  return `<bdi>${esc(m[1])}</bdi>${m[2] ? ` <span class="ext">${esc(m[2])}</span>` : ""}`;
+}
+function infoHTML(it) {
+  if (it.state === "done") return `جاهز · ${fname(it.outName)} · <bdi>${esc(mb(it.out.size))}</bdi>`;
+  return esc(info(it));
+}
+function info(it) {
+  if (it.state === "done") return `جاهز · ${it.outName} · ${mb(it.out.size)}`;
+  if (it.state === "working") return `جارٍ التحويل… ${Math.round(it.progress * 100)}%`;
+  if (it.state === "error") return it.msg || "تعذّر تحويل هذا الملف";
+  return `بانتظار التحويل · ${mb(it.file.size)}`;
+}
+function refresh() {
+  const pending = items.some(i => i.state === "wait" || i.state === "error");
+  const done = items.filter(i => i.state === "done").length;
+  $("go").disabled = running || !pending;
+  $("zip").disabled = running || done === 0 || !downloads;
+  $("clear").disabled = running || !items.length;
+  $("drop").classList.toggle("busy", running);
+}
+function updateRow(it) {
+  const li = document.querySelector(`.item[data-id="${it.id}"]`);
+  if (!li) return;
+  li.querySelector(".p i").style.width = (it.progress * 100).toFixed(1) + "%";
+  li.querySelector(".info").innerHTML = infoHTML(it);
+}
+
+function add(files) {
+  for (const f of files) {
+    if (items.some(i => i.file.name === f.name && i.file.size === f.size)) continue;
+    items.push({id: nextId++, file: f, state: "wait", progress: 0, out: null, outName: "", fmt: ""});
+  }
+  render();
+  if (items.length) { setStatus(`${items.length} ملف في القائمة. اختر الصيغة ثم اضغط «تحويل الكل».`); ensureEngine().catch(() => {}); }
+}
+
+async function ensureEngine() {
+  if (ff) return ff;
+  if (loading) return loading;
+  loading = (async () => {
+    const coreURL = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.js";
+    const wasmPath = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
+    setStatus("جارٍ تنزيل محرك التحويل…"); meter(0);
+    const res = await fetch(wasmPath);
+    if (!res.ok) throw new Error("wasm " + res.status);
+    const total = +res.headers.get("Content-Length") || 32232419;
+    const reader = res.body.getReader(); const chunks = []; let got = 0;
+    for (;;) { const {done, value} = await reader.read(); if (done) break; chunks.push(value); got += value.length;
+      meter(Math.min(got / total, 1)); setStatus(`جارٍ تنزيل محرك التحويل… ${mb(got)} من ${mb(total)}`); }
+    const wasmURL = URL.createObjectURL(new Blob(chunks, {type: "application/wasm"}));
+    const f = new FFmpeg();
+    f.on("progress", ({progress}) => { const it = items.find(i => i.state === "working"); if (it) { it.progress = Math.max(0, Math.min(1, progress || 0)); updateRow(it); overall(); } });
+    await f.load({coreURL, wasmURL});
+    ff = f; meter(null); setStatus("المحرك جاهز.");
+    return f;
+  })();
+  try { return await loading; } catch (e) { loading = null; meter(null); setStatus("تعذّر تحميل محرك التحويل. تحقّق من الاتصال ثم أعد المحاولة.", true); throw e; }
+}
+
+function overall() {
+  const q = items.filter(i => i.batch);
+  if (!q.length) return;
+  const sum = q.reduce((a, i) => a + (i.state === "done" || i.state === "error" ? 1 : i.state === "working" ? i.progress : 0), 0);
+  meter(sum / q.length);
+}
+
+async function convertAll() {
+  if (running) return;
+  running = true; refresh();
+  const key = $("fmt").value, F = FMT[key];
+  const queue = items.filter(i => i.state === "wait" || i.state === "error" || (i.state === "done" && i.fmt !== key));
+  items.forEach(i => i.batch = queue.includes(i));
+  try {
+    const f = await ensureEngine();
+    let n = 0;
+    for (const it of queue) {
+      n++;
+      it.state = "working"; it.progress = 0; it.msg = ""; render();
+      setStatus(`تحويل ${n} من ${queue.length}…`); overall();
+      const out = "out." + F.ext;
+      try {
+        await f.createDir("/in").catch(() => {});
+        await f.mount("WORKERFS", {files: [it.file]}, "/in");
+        const code = await f.exec(["-hide_banner", "-i", "/in/" + it.file.name, "-vn", "-sn", "-dn", "-map", "0:a:0", ...F.args, "-y", out]);
+        await f.unmount("/in").catch(() => {});
+        if (code !== 0) throw new Error("code " + code);
+        const data = await f.readFile(out);
+        await f.deleteFile(out).catch(() => {});
+        it.out = new Blob([data.buffer], {type: F.ext === "mp3" ? "audio/mpeg" : F.ext === "m4a" ? "audio/mp4" : "audio/webm"});
+        it.outName = base(it.file.name) + "." + F.ext; it.fmt = key;
+        it.state = "done"; it.progress = 1;
+      } catch (e) {
+        await f.unmount("/in").catch(() => {});
+        it.state = "error"; it.progress = 0;
+        it.msg = "تعذّر التحويل. ربما لا يحتوي الملف على صوت، أو صيغته غير مدعومة.";
+      }
+      render(); overall();
+    }
+    const ok = queue.filter(i => i.state === "done").length, bad = queue.length - ok;
+    setStatus(bad ? `اكتمل التحويل: ${ok} نجح و${bad} تعذّر.` : `اكتمل تحويل ${ok} ملف. احفظها واحدًا واحدًا أو كلها في ZIP.`, bad > 0);
+  } catch {}
+  items.forEach(i => i.batch = false);
+  running = false; meter(null); render();
+}
+
+async function save(name, data) {
+  if (!downloads) return;
+  try { await downloads.save({filename: name, data}); }
+  catch (e) {
+    const c = e && e.code;
+    if (c === "declined") return;
+    if (c === "rate_limited") setStatus("هناك نافذة حفظ مفتوحة. انتظر لحظة ثم أعد المحاولة.", true);
+    else if (c === "host_unavailable") setStatus("هذا التطبيق لا يستطيع حفظ الملفات. افتح الصفحة في المتصفح.", true);
+    else setStatus("تعذّر الحفظ.", true);
+  }
+}
+
+async function saveZip() {
+  const done = items.filter(i => i.state === "done");
+  if (!done.length || typeof JSZip === "undefined") return;
+  setStatus("جارٍ تجهيز ملف ZIP…");
+  const zip = new JSZip(), used = new Set();
+  for (const it of done) {
+    let n = it.outName, k = 2;
+    while (used.has(n)) n = base(it.outName) + ` (${k++}).` + it.outName.split(".").pop();
+    used.add(n); zip.file(n, it.out);
+  }
+  const blob = await zip.generateAsync({type: "blob", compression: "STORE"});
+  setStatus(`ملف ZIP جاهز (${mb(blob.size)}).`);
+  await save("audio-files.zip", blob);
+}
+
+$("pick").addEventListener("change", e => { add([...e.target.files]); e.target.value = ""; });
+const drop = $("drop");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); add([...e.dataTransfer.files]); });
+$("go").addEventListener("click", convertAll);
+$("zip").addEventListener("click", saveZip);
+$("clear").addEventListener("click", () => { items.length = 0; render(); setStatus(""); });
+$("list").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const id = +b.closest(".item").dataset.id, it = items.find(i => i.id === id); if (!it) return;
+  if (b.dataset.act === "save") save(it.outName, it.out);
+  if (b.dataset.act === "del") { items.splice(items.indexOf(it), 1); render(); }
+});
+render();
+}
+</script>
+</body>
+</html>
